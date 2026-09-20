@@ -1,0 +1,16 @@
+seed: 1
+sector_km: 120
+duration_s: 600
+n_aircraft: 12
+speed_mps: [180, 250]
+heading_change_prob_per_min: 0.3
+radar:
+  period_s: 5
+  pos_noise_m: 150
+adsb:
+  period_s: 1
+  pos_noise_m: 25
+attacks:
+  ghost: {start_s: 120, count: 1}
+  jump:  {start_s: 240, aircraft: 3, offset_m: 3000}
+  drift: {start_s: 360, aircraft: 7, rate_mps: 5}
