@@ -12,5 +12,6 @@
 		"editor.insertSpaces": true,
 		"editor.tabSize": 2
 	},
-	"editor.renderWhitespace": "boundary"
+	"editor.renderWhitespace": "boundary",
+	"python.REPL.enableREPLSmartSend": false
 }

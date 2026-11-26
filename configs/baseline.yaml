@@ -1,16 +1,126 @@
-seed: 1
-sector_km: 120
-duration_s: 600
-n_aircraft: 12
-speed_mps: [180, 250]
-heading_change_prob_per_min: 0.3
+# =====================================================================
+# VERA baseline configuration
+# Units: metres unless a key ends in _km, seconds, metres per second,
+# degrees. All values are invented starting points: record them as
+# assumptions in docs/notes.md. Indentation = 2 SPACES, never tabs.
+# =====================================================================
+
+seed: 1                              # master seed for a single demo run
+
+paths:
+  data_dir: data                     # generated runs (not in git)
+  results_dir: results               # tables and figures (not in git)
+
+# ---- world (truth) --------------------------------------------------
+sector_km: 120                       # square sector, side length in km
+duration_s: 600                      # length of a run
+dt_s: 1                              # truth time step
+n_aircraft: 12                       # aircraft ids are 0 to 11
+speed_mps: [180, 250]                # [min, max], constant per aircraft
+heading_change_prob_per_min: 0.3     # chance per minute that a straight aircraft starts a turn
+turn_rate_deg_s: 1.5                 # heading change per second during a turn
+min_turn_deg: 5                      # smallest total angle of a turn
+max_turn_deg: 40                     # largest total angle of a turn
+boundary_policy: fly_out             # fly_out | reflect
+
+# ---- sensors --------------------------------------------------------
 radar:
-  period_s: 5
-  pos_noise_m: 150
+  period_s: 5                        # one report per aircraft every 5 s
+  pos_noise_m: 150                   # standard deviation per axis
 adsb:
-  period_s: 1
-  pos_noise_m: 25
+  period_s: 1                        # one report per aircraft every second
+  pos_noise_m: 25                    # standard deviation per axis
+
+# ---- baseline demo attacks (fixed scenarios in the ADS-B stream) ----
 attacks:
-  ghost: {start_s: 120, count: 1}
-  jump:  {start_s: 240, aircraft: 3, offset_m: 3000}
-  drift: {start_s: 360, aircraft: 7, rate_mps: 5}
+  ghost:
+    start_s: 120
+    duration_s: 120
+    count: 1                         # number of ghost aircraft
+    id: 100                          # must not collide with 0 to 11
+    start_km: [30, 30]               # start position [x, y] in the sector
+    speed_mps: 220
+    heading_deg: 45                  # 0 = north, 90 = east
+  jump:
+    start_s: 240
+    duration_s: 60
+    aircraft: 3
+    offset_m: 3000
+    direction_deg: 90
+  drift:
+    start_s: 360
+    duration_s: 180
+    aircraft: 7
+    rate_mps: 5
+    direction_deg: 90
+
+# ---- tracker --------------------------------------------------------
+tracker:
+  accel_sd_mps2: 1.5                 # assumed random acceleration (process noise)
+  init_vel_sd_mps: 100               # velocity uncertainty at the first report
+
+# ---- detectors ------------------------------------------------------
+detectors:
+  nis_threshold: 13.8                # surprise limit, chi-square 99.9th percentile, 2 dof
+  nis_consecutive: 2                 # reports in a row above the limit to raise an alert
+  radar_gate_m: 750                  # radar-vs-ADS-B distance that counts as disagreement
+  ghost_missing_radar_reports: 2     # radar periods without confirmation before a ghost alert
+  cusum_allowance: 1.0               # unitless slack per report
+  cusum_limit: 30                    # unitless total that triggers the alarm
+
+# ---- trust manager --------------------------------------------------
+trust:
+  floor: 0.05                        # lowest trust a source can reach
+  penalty_factor: 0.5                # trust is multiplied by this on an alert
+  recovery_per_s: 0.005              # trust regained per second without alerts
+
+# ---- features and ML defender (milestone M4) -----------------------
+features:
+  window_s: 5
+ml:
+  enabled: false                     # switch on when the baseline works
+  n_estimators: 200                  # trees in the Isolation Forest
+  refit_every_s: 120                 # how often the model is refitted
+  refit_window_s: 300                # how much recent data a refit uses
+  refit_policy: naive                # naive | safe
+
+# ---- option C: poisoning experiment (milestone M5) ------------------
+poisoning:
+  duration_s: 1800                   # long run so the model refits many times
+  boundary_policy: reflect           # keeps aircraft in the sector on long runs
+  start_s: 300
+  drift_rate_mps: 1.0
+  direction_deg: 90
+  aircraft: [2, 5, 8]
+  refit_policies: [naive, safe]
+  safe_min_trust: 0.9                # safe refit: only windows with at least this trust
+  safe_max_radar_gap_m: 300          # safe refit: only windows the radar confirms
+
+# ---- option A: red team (milestone M6) ------------------------------
+redteam:
+  attack_types: [drift, jump, ghost]
+  attack_start_s: 200
+  attack_duration_s: 200
+  target_aircraft: 4                 # used by drift and jump
+  optimizer: random_search           # random_search | evolution
+  evals_per_round: 200               # attack candidates tried per round
+  seeds_per_eval: 3                  # runs averaged per candidate (noisy objective)
+  rounds: 5                          # attacker-defender rounds
+  adversarial_retraining: true       # defender learns from missed attacks
+  physics:
+    max_speed_mps: 300
+    max_accel_mps2: 7                # about the world's maximum (250 m/s x 1.5 deg/s)
+  search_space:                      # [min, max] per attack parameter
+    drift_rate_mps: [0.1, 15]
+    drift_ramp_s: [10, 120]
+    jump_offset_m: [100, 5000]
+    ghost_speed_mps: [150, 300]
+    ghost_turn_deg_s: [0, 1.5]
+
+# ---- evaluation -----------------------------------------------------
+evaluation:
+  train_seeds: [101, 102, 103, 104, 105]   # clean runs for learning
+  val_seeds: [201, 202, 203]               # choose thresholds here
+  seeds: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]   # final test, used once
+  false_alarm_budget_per_hour: 2
+  match_window_s: 30                       # an alert this close to an attack counts as a hit
