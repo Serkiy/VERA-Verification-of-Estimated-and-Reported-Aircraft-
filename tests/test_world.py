@@ -4,13 +4,19 @@ from atcint.world import simulate_world
 import pytest
 from atcint.world import heading_to_velocity, create_aircraft
 
-def test_seed_output_dtsm():
+def test_same_seed_gives_same_world():
 	cfg = load_config("configs/baseline.yaml")
-	rng1 = np.random.default_rng(1)
-	rng2 = np.random.default_rng(1)
-	result1 = simulate_world(cfg, rng1)
-	result2 = simulate_world(cfg, rng1) 
-	assert result1 == result2
+	rng_a = np.random.default_rng(2)
+	rng_b = np.random.default_rng(2)
+	result_a = simulate_world(cfg, rng_a)
+	result_b = simulate_world(cfg, rng_b)
+	assert result_a == result_b
+
+def test_different_seeds_give_different_worlds():
+	cfg = load_config("configs/baseline.yaml")
+	result_a = simulate_world(cfg, np.random.default_rng(2))
+	result_b = simulate_world(cfg, np.random.default_rng(3))
+	assert result_a != result_b
 
 def test_head_to_velo():
 	speed = 200
