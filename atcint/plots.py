@@ -1,12 +1,8 @@
-import numpy as np
 import matplotlib.pyplot as plt
-from atcint.config import load_config
-from atcint.world import simulate_world
-cfg = load_config("configs/baseline.yaml")
-rng = np.random.default_rng(1)
-truth_points = simulate_world(cfg, rng)
-
+import os
 def plot_truth(truth_points, out_path):
+	os.makedirs(os.path.dirname(out_path), exist_ok = True)
+	fig, ax = plt.subplots()
 	byaircraft = {}
 	for point in truth_points:
 		if point.ac_id not in byaircraft:
@@ -18,12 +14,15 @@ def plot_truth(truth_points, out_path):
 		for point in points:
 			xs.append(point.x)
 			ys.append(point.y)
-		plt.plot(xs, ys)
+		ax.plot(xs, ys)
 
-	plt.gca().set_aspect("equal")
-	plt.xlabel("x (m)")
-	plt.ylabel("y (m)")
-	plt.title("ATCINT - 12 aircraft, 600 s")
-	plt.savefig(out_path)
+	ax.set_aspect("equal")
+	ax.set_xlabel("x (m)")
+	ax.set_ylabel("y (m)")
+	ax.set_title("ATCINT - 12 aircraft, 600 s")
+	fig.savefig(out_path)
+	plt.close(fig)
+
+
 
 
