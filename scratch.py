@@ -1,18 +1,30 @@
 import numpy as np
 from atcint.config import load_config
 from atcint.world import simulate_world
-from atcint.plots import plot_truth
+from atcint.plots import plot_truth, plot_sensor_errors
 from atcint.rng import make_streams
+from atcint.sensors import simulate_sensor
 
 cfg = load_config("configs/baseline.yaml")
 streams = make_streams(cfg["seed"])
 truth_points = simulate_world(cfg, streams["world"])
+
+radar = simulate_sensor(truth_points, "radar", cfg["radar"]["period_s"], cfg["radar"]["pos_noise_m"], streams["radar"])
+adsb = simulate_sensor(truth_points, "adsb", cfg["adsb"]["period_s"], cfg["adsb"]["pos_noise_m"], streams["adsb"])
+
 
 byaircraft = {}
 for point in truth_points:
 	if point.ac_id not in byaircraft:
 		byaircraft[point.ac_id] = []
 	byaircraft[point.ac_id].append(point)
+
+print("-----------comparison for adsb and radar--------------")
+print(len(radar))
+print(len(adsb))
+print(radar[0])
+print(adsb[0])
+print(byaircraft[0][0])
 
 print(len(byaircraft))
 print(len(byaircraft[0]))
@@ -36,4 +48,4 @@ print("y min/max (m):", min(ys), max(ys))
 
 
 plot_truth(truth_points, "results/truth.png")
-
+plot_sensor_errors(truth_points, radar, adsb, "results/sensor_errors.png")
