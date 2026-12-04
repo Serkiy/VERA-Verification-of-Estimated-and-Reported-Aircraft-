@@ -26,3 +26,13 @@ class Label:
 	source: str
 	ac_id: int
 	attack: str      # "none", "ghost", "jump", "drift"
+
+
+@dataclass
+class AttackCommand:
+	attack: str
+	start_s: float
+	duration_s: float
+	ac_id: int
+	params: dict
+	

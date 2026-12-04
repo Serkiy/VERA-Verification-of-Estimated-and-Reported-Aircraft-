@@ -6,7 +6,7 @@ def test_same_seed_same_streams():
 	b = make_streams(5)
 
 	for name in STREAM_NAMES:
-		assert(a[name].random(5), b[name].random(5))
+		assert np.array_equal(a[name].random(5), b[name].random(5))
 
 
 def test_different_seeds_differ():
@@ -17,7 +17,7 @@ def test_different_seeds_differ():
 
 def test_streams_differ_from_each_other():
 	a = make_streams(5)
-	assert not a["world"] == a["radar"]
+	assert not np.array_equal(a["world"].random(5), a["radar"].random(5))
 
 def test_one_stream_does_not_affect_another():
 	a = make_streams(5)
@@ -25,6 +25,4 @@ def test_one_stream_does_not_affect_another():
 
 	a["radar"].random(100)
 
-	assert(a["world"].random(5), b["world"].random(5))
-
-
+	assert np.array_equal(a["world"].random(5), b["world"].random(5))
