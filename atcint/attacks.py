@@ -51,6 +51,8 @@ def apply_attacks(measurements, commands):
 
 		active = None
 		for command in commands:
+			if command.attack == "ghost":
+				continue  # ghosts create their own reports (generate_ghost_reports)
 			if command.ac_id == m.ac_id and command.start_s <= m.t < command.start_s + command.duration_s:
 				active = command
 				break
@@ -71,3 +73,29 @@ def apply_attacks(measurements, commands):
 		labels.append(Label(t=m.t, source=m.source, ac_id=m.ac_id, attack=active.attack))
 
 	return result, labels
+
+
+def generate_ghost_reports(command, period_s, noise_m, rng):
+	"""Create the fake ADS-B reports of a ghost aircraft.
+
+	A ghost has no truth point and no radar echo, so its reports are built
+	from nothing: a straight flight from the start point at constant speed,
+	with the same noise level and period as real ADS-B.
+	Returns (reports, labels). Window is half-open: start_s <= t < start_s + duration_s.
+	"""
+	start_x = command.params["start_x_m"]
+	start_y = command.params["start_y_m"]
+	vx, vy = heading_to_velocity(command.params["heading_deg"], command.params["speed_mps"])
+	end_s = command.start_s + command.duration_s
+
+	reports = []
+	labels = []
+	t = command.start_s
+	while t < end_s:
+		elapsed = t - command.start_s
+		x = start_x + vx * elapsed + rng.normal(0, noise_m)
+		y = start_y + vy * elapsed + rng.normal(0, noise_m)
+		reports.append(Measurement(t=t, source="adsb", ac_id=command.ac_id, x=x, y=y))
+		labels.append(Label(t=t, source="adsb", ac_id=command.ac_id, attack="ghost"))
+		t += period_s
+	return reports, labels

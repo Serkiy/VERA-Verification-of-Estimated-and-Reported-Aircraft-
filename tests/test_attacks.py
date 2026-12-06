@@ -1,5 +1,6 @@
+import numpy as np
 import pytest
-from atcint.attacks import apply_attacks, commands_from_config, offset_xy
+from atcint.attacks import apply_attacks, commands_from_config, generate_ghost_reports, offset_xy
 from atcint.config import load_config
 from atcint.models import AttackCommand, Measurement
 from atcint.rng import make_streams
@@ -133,3 +134,55 @@ def test_baseline_attack_label_counts():
 	assert sum(1 for label in labels if label.attack == "jump") == 60
 	assert sum(1 for label in labels if label.attack == "drift") == 180
 	assert len(labels) == 240
+
+
+def ghost_command(heading_deg=90, speed_mps=100, start_s=120, duration_s=120):
+	params = {"start_x_m": 30000, "start_y_m": 30000, "speed_mps": speed_mps, "heading_deg": heading_deg}
+	return AttackCommand("ghost", start_s, duration_s, 100, params)
+
+
+def test_ghost_report_count_and_times():
+	reports, labels = generate_ghost_reports(ghost_command(), 1, 0, np.random.default_rng(1))
+	assert len(reports) == 120
+	assert len(labels) == 120
+	assert reports[0].t == 120
+	assert reports[-1].t == 239
+
+
+def test_ghost_moves_along_its_heading():
+	reports, labels = generate_ghost_reports(ghost_command(heading_deg=90, speed_mps=100), 1, 0, np.random.default_rng(1))
+	assert reports[0].x == pytest.approx(30000)
+	assert reports[0].y == pytest.approx(30000)
+	assert reports[10].x == pytest.approx(31000)
+	assert reports[10].y == pytest.approx(30000, abs=1e-6)
+
+
+def test_ghost_reports_are_labelled_and_adsb():
+	reports, labels = generate_ghost_reports(ghost_command(), 1, 25, np.random.default_rng(1))
+	assert all(r.source == "adsb" and r.ac_id == 100 for r in reports)
+	assert all(label.attack == "ghost" and label.source == "adsb" and label.ac_id == 100 for label in labels)
+	assert [label.t for label in labels] == [r.t for r in reports]
+
+
+def test_ghost_is_reproducible():
+	a, _ = generate_ghost_reports(ghost_command(), 1, 25, np.random.default_rng(5))
+	b, _ = generate_ghost_reports(ghost_command(), 1, 25, np.random.default_rng(5))
+	assert np.array_equal([r.x for r in a], [r.x for r in b])
+	assert np.array_equal([r.y for r in a], [r.y for r in b])
+
+
+def test_ghost_noise_is_applied():
+	reports, _ = generate_ghost_reports(ghost_command(duration_s=3600), 1, 25, np.random.default_rng(2))
+	errors_x = [r.x - (30000 + 100 * (r.t - 120)) for r in reports]
+	errors_y = [r.y - 30000 for r in reports]
+	assert np.mean(errors_x) == pytest.approx(0, abs=2)
+	assert np.std(errors_x) == pytest.approx(25, abs=2)
+	assert np.std(errors_y) == pytest.approx(25, abs=2)
+
+
+def test_apply_attacks_ignores_ghost_commands():
+	ghost = ghost_command()
+	ghost.ac_id = 3  # even if the id matches a real aircraft, apply_attacks must not touch it
+	result, labels = apply_attacks([adsb_report(130)], [ghost])
+	assert result[0].x == 1000
+	assert labels == []
