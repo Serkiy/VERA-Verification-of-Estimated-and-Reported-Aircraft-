@@ -12,6 +12,16 @@ def commands_from_config(cfg):
 	drift_command = AttackCommand(attack = "drift", start_s = drift_cfg["start_s"], duration_s = drift_cfg["duration_s"], ac_id = drift_cfg["aircraft"], params = {"rate_mps": drift_cfg["rate_mps"], "direction_deg": drift_cfg["direction_deg"]})
 	commands.append(drift_command)
 
+	ghost_cfg = attacks_cfg["ghost"]
+	if ghost_cfg["count"] != 1: raise ValueError("Ghost config count unexpected")
+	ghost_command = AttackCommand (
+		attack = "ghost",
+		start_s = ghost_cfg["start_s"],
+		duration_s = ghost_cfg["duration_s"],
+		ac_id = ghost_cfg["id"],
+		params = {"start_x_m": ghost_cfg["start_km"][0] * 1000, "start_y_m": ghost_cfg["start_km"][1] * 1000, "speed_mps": ghost_cfg["speed_mps"], "heading_deg": ghost_cfg["heading_deg"]}
+	)
+	commands.append(ghost_command)
 	return commands
 
 

@@ -9,7 +9,7 @@ from atcint.world import simulate_world
 def test_commands_from_config():
 	cfg = load_config("configs/baseline.yaml")
 	commands = commands_from_config(cfg)
-	assert len(commands) == 2
+	assert len(commands) == 3
 
 	jump_cfg = cfg["attacks"]["jump"]
 	jump = commands[0]
@@ -26,6 +26,25 @@ def test_commands_from_config():
 	assert drift.duration_s == drift_cfg["duration_s"]
 	assert drift.ac_id == drift_cfg["aircraft"]
 	assert drift.params == {"rate_mps": drift_cfg["rate_mps"], "direction_deg": drift_cfg["direction_deg"]}
+
+	ghost_cfg = cfg["attacks"]["ghost"]
+	ghost = commands[2]
+	assert ghost.attack == "ghost"
+	assert ghost.start_s == ghost_cfg["start_s"]
+	assert ghost.duration_s == ghost_cfg["duration_s"]
+	assert ghost.ac_id == ghost_cfg["id"]
+	# literal values on purpose: they catch a wrong km -> m conversion
+	assert ghost.params["start_x_m"] == 30000
+	assert ghost.params["start_y_m"] == 30000
+	assert ghost.params["speed_mps"] == ghost_cfg["speed_mps"]
+	assert ghost.params["heading_deg"] == ghost_cfg["heading_deg"]
+
+
+def test_ghost_count_must_be_one():
+	cfg = load_config("configs/baseline.yaml")
+	cfg["attacks"]["ghost"]["count"] = 2
+	with pytest.raises(ValueError):
+		commands_from_config(cfg)
 
 
 def adsb_report(t, ac_id=3, source="adsb"):
@@ -96,9 +115,9 @@ def test_original_list_is_not_modified():
 
 
 def test_unknown_attack_type_is_rejected():
-	ghost = AttackCommand("ghost", 0, 100, 3, {})
+	unknown = AttackCommand("teleport", 0, 100, 3, {})
 	with pytest.raises(ValueError):
-		apply_attacks([adsb_report(10)], [ghost])
+		apply_attacks([adsb_report(10)], [unknown])
 
 
 def test_baseline_attack_label_counts():
