@@ -4,6 +4,10 @@ from atcint.world import simulate_world
 from atcint.plots import plot_truth, plot_sensor_errors
 from atcint.rng import make_streams
 from atcint.sensors import simulate_sensor
+from atcint.attacks import apply_attacks, commands_from_config
+from atcint.plots import plot_attack_effect
+
+
 
 cfg = load_config("configs/baseline.yaml")
 streams = make_streams(cfg["seed"])
@@ -49,3 +53,12 @@ print("y min/max (m):", min(ys), max(ys))
 
 plot_truth(truth_points, "results/truth.png")
 plot_sensor_errors(truth_points, radar, adsb, "results/sensor_errors.png")
+
+
+commands = commands_from_config(cfg)
+attacked, labels = apply_attacks(adsb, commands)
+print(len(labels)) # expect 240
+loc = []
+for command in commands:
+	loc.append(command.ac_id)
+plot_attack_effect(adsb, attacked, loc, "results/attack_effect.png")

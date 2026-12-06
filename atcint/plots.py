@@ -1,5 +1,7 @@
 import matplotlib.pyplot as plt
 import os
+import matplotlib
+import math
 
 def plot_truth(truth_points, out_path):
 	os.makedirs(os.path.dirname(out_path), exist_ok = True)
@@ -58,3 +60,26 @@ def plot_sensor_errors(truth_points, radar, adsb, out_path):
 	ax.legend()
 	fig.savefig(out_path)
 	plt.close(fig)
+
+def plot_attack_effect(clean, attacked, ac_ids, out_path):
+	os.makedirs(os.path.dirname(out_path), exist_ok = True)
+	fig, ax = plt.subplots()
+	for ac_id in ac_ids:
+		times = []
+		deviations = []
+		for c, a in zip(clean, attacked):
+			if c.ac_id == ac_id:
+				assert c.t == a.t
+				assert c.ac_id == a.ac_id 
+				deviation = math.hypot(a.x - c.x, a.y - c.y)
+				times.append(c.t)
+				deviations.append(deviation)
+
+		ax.plot(times, deviations, label  = "aircraft " + str(ac_id))
+	ax.set_xlabel("time (s)")
+	ax.set_ylabel("deviation of reported position (m)")
+	ax.set_title("ADS-B deviation caused by attacks")
+	ax.legend()
+	fig.savefig(out_path)
+	plt.close(fig)
+
